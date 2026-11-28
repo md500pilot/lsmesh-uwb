@@ -2,7 +2,7 @@
 
 **MD500 LS Mesh case study** · Live 3D Fusion, azimuth and elevation, and timekeeper failover.
 
-**Can two Android phones measure the distance between them without GPS or fixed anchors?** Yes. On supported phones, LS Mesh uses ultra-wideband (UWB) for direct phone-to-phone ranging. The phones themselves are the ranging endpoints, so there are no fixed anchors, beacons, or installed ranging infrastructure to set up.
+**Can two Android phones measure the distance between them without GPS or fixed anchors?** Yes. On supported phones, LS Mesh uses ultra-wideband (UWB) for direct peer-to-peer ranging. This anchorless UWB setup measures distance between Android phones. The phones themselves are the ranging endpoints, so there are no fixed anchors, beacons, or installed ranging infrastructure to set up.
 
 UWB Staging measures distance and reports the angle axes supplied by each handset. Fusion plots peer positions in the reporting phone’s antenna frame. The bench examples show how phones select a replacement controller from an agreed roster. The tested sessions used preloaded or exchanged settings. The live desktop viewer uses a separate data feed to display the phone measurements.
 
@@ -29,19 +29,27 @@ The table records the builds used on these particular phones. Firmware and UWB p
 2. In Staging, prepare opposite ranging roles and exchange the session codes between the phones. Arm the responder first. Use fresh bench credentials. For the handset export used by Fusion, see [live Fusion setup](docs/live-fusion.md).
 3. Start the supplied loopback bridge for the reporting handset. A valid range and both angles from the same measurement produce a 3D point. Azimuth alone produces a bearing ray. Distance alone remains visible as a ring in Top-down.
 
-## Timing and transport
+## Architecture for local ranging and edge computing
+
+The handsets perform UWB ranging locally. In the takeover bench, the phones applied timekeeper and controller rules on-device using an agreed roster. This is the edge computing part of the design. Fusion displays handset-relative measurements on Android or through the desktop viewer feed.
 
 UWB ranging and LS Mesh timekeeper election are independent components. A deployment can carry roster, session settings, and coordination messages on an IP backhaul. The election rules can also run over a UWB data transport on hardware that exposes one. Android is the tested phone platform. Routed operation, unknown-peer UWB discovery, and transport on other platforms are roadmap items.
 
 The S26 app started all three peer links after USB removal and recovered the S22 and Fold3 links in about eight seconds after a timed S21 stop. Separate host-off tests proved that local phone scripts chose either the S22 or Fold3 from the same preloaded roster when priorities changed. They used preloaded candidate data and stock responder fixtures. These tests did not verify live score exchange over UWB or dynamic membership.
 
-Human–robot proximity awareness is a research use case. The bench measured ranges and direction and exercised takeover. Safety interlocks and protective stop performance are outside the tested scope.
+## Proposed robot-to-phone safety ranging
 
-## Retail product tracking with UWB
+Human–robot proximity awareness is a research use case. A robot equipped with a compatible UWB radio and a participating phone could use relative range to support proximity alerts. The bench measured ranges and direction between phones and exercised takeover. Robot integration, safety interlocks, and protective stop performance are outside the tested scope.
+
+## Retail product and asset tracking with UWB
 
 One application to explore is helping store staff find tagged merchandise. A compatible Android phone could show distance and direction to a participating product tag. A store app could use Wi-Fi or cellular to deliver product details and exchange session settings. For a fixed location on a floor plan, the system needs a measured tie to that map.
 
 The bench verified ranging between phones. Phone-to-tag interoperability, garment-sized UWB tags, and store-scale coverage are future evaluations.
+
+## Tag-to-tag ultra-wideband ranging
+
+The same peer-to-peer design could be evaluated on programmable UWB tags for asset-to-asset proximity. A tag trial would need compatible radios, session setup, and measured results for link coverage and battery life. Tag-to-tag ranging is a proposed extension of the phone bench.
 
 ## Questions
 
