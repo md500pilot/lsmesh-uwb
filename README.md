@@ -2,7 +2,9 @@
 
 **MD500 LS Mesh case study** · Live 3D Fusion, azimuth and elevation, and timekeeper failover.
 
-Range directly between Android phones using ultra-wideband. UWB Staging measures distance and reports the angle axes supplied by each handset. Fusion plots current peer positions in the reporting handset’s antenna frame. The bench examples show how phones select a replacement ranging controller from an agreed roster.
+**Two or more Android phones can range directly over UWB with no fixed anchors, beacons, or installed ranging infrastructure.** The phones are the ranging endpoints. This is useful when GPS is unreliable and there is no surveyed anchor network to install or maintain.
+
+UWB Staging measures distance and reports the angle axes supplied by each handset. Fusion plots peer positions in the reporting phone’s antenna frame. The bench examples show how phones select a replacement controller from an agreed roster. The tested sessions used preloaded or exchanged settings. The live desktop viewer uses a separate data feed to display the phone measurements.
 
 ## Try the 3D demo
 
