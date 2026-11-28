@@ -2,9 +2,11 @@
 
 **MD500 LS Mesh case study** · Live 3D Fusion, azimuth and elevation, and timekeeper failover.
 
-**Two or more Android phones can range directly over UWB with no fixed anchors, beacons, or installed ranging infrastructure.** The phones are the ranging endpoints. This is useful when GPS is unreliable and there is no surveyed anchor network to install or maintain.
+**Can two Android phones measure the distance between them without GPS or fixed anchors?** Yes. On supported phones, LS Mesh uses ultra-wideband (UWB) for direct phone-to-phone ranging. The phones themselves are the ranging endpoints, so there are no fixed anchors, beacons, or installed ranging infrastructure to set up.
 
 UWB Staging measures distance and reports the angle axes supplied by each handset. Fusion plots peer positions in the reporting phone’s antenna frame. The bench examples show how phones select a replacement controller from an agreed roster. The tested sessions used preloaded or exchanged settings. The live desktop viewer uses a separate data feed to display the phone measurements.
+
+[Download the Android bench apps](https://github.com/md500pilot/lsmesh-uwb/releases/tag/v0.1.0) · [Check tested phone models](#tested-phones) · [Run the demo without phones](#try-the-3d-demo)
 
 ## Try the 3D demo
 
@@ -34,6 +36,12 @@ UWB ranging and LS Mesh timekeeper election are independent components. A deploy
 The S26 app started all three peer links after USB removal and recovered the S22 and Fold3 links in about eight seconds after a timed S21 stop. Separate host-off tests proved that local phone scripts chose either the S22 or Fold3 from the same preloaded roster when priorities changed. They used preloaded candidate data and stock responder fixtures. These tests did not verify live score exchange over UWB or dynamic membership.
 
 Human–robot proximity awareness is a research use case. The bench measured ranges and direction and exercised takeover. Safety interlocks and protective stop performance are outside the tested scope.
+
+## Retail product tracking with UWB
+
+One application to explore is helping store staff find tagged merchandise. A compatible Android phone could show distance and direction to a participating product tag. A store app could use Wi-Fi or cellular to deliver product details and exchange session settings. For a fixed location on a floor plan, the system needs a measured tie to that map.
+
+The bench verified ranging between phones. Phone-to-tag interoperability, garment-sized UWB tags, and store-scale coverage are future evaluations.
 
 ## Questions
 
