@@ -22,6 +22,7 @@ import java.util.Locale;
 
 public final class FusionActivity extends Activity {
     private static final String ORIGIN = "http://127.0.0.1:18769";
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
     private WebView dashboard;
     private TextView status;
     private boolean failed;
@@ -33,6 +34,9 @@ public final class FusionActivity extends Activity {
     private Button pressureButton;
     private PressureBluetooth pressureBluetooth;
     private PressureMotionCapture pressureMotion;
+    private FusionRanging ranging;
+    private Button startUwb;
+    private boolean handsetView;
     private static final int PRESSURE_PERMISSIONS = 72;
     private final android.os.Handler refresh = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable pollRanges = new Runnable() {
@@ -81,6 +85,31 @@ public final class FusionActivity extends Activity {
         }
         root.addView(header);
 
+        LinearLayout controls = new LinearLayout(this);
+        startUwb = new Button(this);
+        startUwb.setText("Start UWB");
+        startUwb.setOnClickListener(view -> {
+            if (ranging.active()) {
+                ranging.stop();
+                directStatus("UWB stopped");
+            } else {
+                openHandsetView();
+                ranging.withStartPermission(false);
+            }
+        });
+        controls.addView(startUwb);
+        Button setup = new Button(this);
+        setup.setText("Peer setup");
+        setup.setOnClickListener(view -> {
+            if (!ranging.active()) {
+                openHandsetView();
+                ranging.withStartPermission(true);
+            }
+        });
+        controls.addView(setup);
+        root.addView(controls);
+        ranging = new FusionRanging(this, this::directStatus);
+
         status = new TextView(this);
         status.setTextColor(Color.rgb(178, 203, 214));
         status.setPadding(dp(14), dp(4), dp(14), dp(8));
@@ -111,10 +140,11 @@ public final class FusionActivity extends Activity {
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         dashboard.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !allowed(request.getUrl());
+                return !(allowed(request.getUrl()) || handsetView && nativeAsset(request.getUrl()));
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (nativeAsset(request.getUrl())) return handsetResource(request);
                 if (allowed(request.getUrl()) || "GET".equals(request.getMethod()) && allowedMapTile(request.getUrl())) return null;
                 return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
             }
@@ -128,7 +158,9 @@ public final class FusionActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView view, String url) {
-                if (!failed && allowed(Uri.parse(url))) {
+                if (!failed && handsetView && nativeAsset(Uri.parse(url))) {
+                    dashboard.setVisibility(View.VISIBLE);
+                } else if (!failed && allowed(Uri.parse(url))) {
                     dashboard.setVisibility(View.VISIBLE);
                     status.setText("Desktop Fusion feed · USB");
                 }
@@ -152,10 +184,11 @@ public final class FusionActivity extends Activity {
                 android.widget.Toast.LENGTH_LONG).show()));
         root.addView(localRanges, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        openLocalRanges();
+        openHandsetView();
     }
 
     private void openLocalRanges() {
+        handsetView = false;
         closePeerPosition();
         failed = true;
         dashboard.stopLoading();
@@ -218,6 +251,7 @@ public final class FusionActivity extends Activity {
 
 
     private void connect() {
+        handsetView = false;
         closePeerPosition();
         positionDashboard.setVisibility(View.GONE);
         localRanges.setVisibility(View.GONE);
@@ -231,6 +265,61 @@ public final class FusionActivity extends Activity {
         dashboard.setVisibility(View.INVISIBLE);
         status.setText("Connecting to desktop Fusion…");
         dashboard.loadUrl(ORIGIN + "/fusion/index.html?viewer=android");
+    }
+
+    private void openHandsetView() {
+        if (handsetView && !failed) return;
+        closePeerPosition();
+        positionDashboard.setVisibility(View.GONE);
+        localRanges.setVisibility(View.GONE);
+        localRanges.stopCompass();
+        recenter.setVisibility(View.GONE);
+        headingLock.setVisibility(View.GONE);
+        pressureButton.setVisibility(View.GONE);
+        stopPressureBluetooth();
+        status.setOnClickListener(null);
+        handsetView = true;
+        failed = false;
+        dashboard.setVisibility(View.VISIBLE);
+        directStatus("Set up a paired phone or tap Start UWB");
+        dashboard.loadUrl("https://" + ASSET_HOST + "/fusion/index.html?viewer=standalone#demo-ranges");
+    }
+
+    private void directStatus(String message) {
+        if (handsetView) status.setText(message);
+        boolean pending = message.startsWith("Connecting") || message.startsWith("Waiting for")
+            || message.startsWith("UWB prepared") || message.startsWith("Live UWB");
+        startUwb.setText(pending ? "Stop UWB" : "Start UWB");
+    }
+
+    private static boolean nativeAsset(Uri url) {
+        return "https".equals(url.getScheme()) && ASSET_HOST.equals(url.getHost())
+            && url.getUserInfo() == null && url.getPort() == -1;
+    }
+
+    private WebResourceResponse handsetResource(WebResourceRequest request) {
+        String path = request.getUrl().getPath();
+        if ("GET".equals(request.getMethod()) && "/api/demo-ranges".equals(path)) {
+            String json = ranging.snapshot();
+            var response = new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(
+                json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            String model = android.os.Build.MODEL.replaceAll("[^a-zA-Z0-9 ._-]", "");
+            response.setResponseHeaders(java.util.Map.of("Cache-Control", "no-store",
+                "X-LSMESH-Range-Origin", model, "X-LSMESH-Range-Mode", "native-handset"));
+            return response;
+        }
+        if ("GET".equals(request.getMethod()) && path != null && !path.contains("..")
+                && path.matches("/(fusion|fusion-live|vendor/maplibre)/[a-zA-Z0-9_.-]+")) {
+            String mime = path.endsWith(".mjs") ? "text/javascript"
+                : path.endsWith(".css") ? "text/css" : "text/html";
+            try {
+                return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1)));
+            } catch (java.io.IOException ignored) {
+                // The packaged asset set is intentionally limited to Fusion.
+            }
+        }
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+            java.util.Map.of(), new ByteArrayInputStream(new byte[0]));
     }
 
     private void openPeerPosition() {
@@ -325,6 +414,10 @@ public final class FusionActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if (request == FusionRanging.REQUEST) {
+            ranging.onPermissions();
+            return;
+        }
         if (request == PRESSURE_PERMISSIONS && results.length == 2 &&
                 results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED &&
                 results[1] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -344,7 +437,8 @@ public final class FusionActivity extends Activity {
     private void disconnected() {
         failed = true;
         dashboard.setVisibility(View.INVISIBLE);
-        status.setText("Desktop feed unavailable. Connect to the Fusion PC by USB and enable its local relay, then tap Reconnect.");
+        status.setText(handsetView ? "The built-in Fusion view could not load."
+            : "Desktop feed unavailable. Connect to the Fusion PC by USB and enable its local relay, then tap Reconnect.");
     }
 
     private static boolean allowed(Uri uri) {
@@ -379,12 +473,15 @@ public final class FusionActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        ranging.close();
         closePeerPosition();
         dashboard.destroy();
         super.onDestroy();
     }
 
     @Override protected void onStop() {
+        ranging.stop();
+        if (handsetView) directStatus("UWB paused · tap Start UWB to reconnect");
         stopPressureBluetooth();
         localRanges.stopCompass();
         if (peerPosition != null) {

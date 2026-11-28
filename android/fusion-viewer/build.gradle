@@ -1,5 +1,14 @@
 plugins {
     id 'com.android.application' version '8.13.0'
+    id 'org.jetbrains.kotlin.android' version '2.2.21'
+}
+
+def fusionAssets = layout.buildDirectory.dir("generated/fusion-assets")
+def syncFusionAssets = tasks.register("syncFusionAssets", Sync) {
+    from(rootProject.file("../3d-sar-fusion/dist")) {
+        include "fusion/**", "fusion-live/aoa.mjs", "vendor/maplibre/maplibre-gl.css"
+    }
+    into fusionAssets
 }
 
 android {
@@ -9,11 +18,21 @@ android {
         applicationId 'com.lsmesh.sarfusion'
         minSdk 34
         targetSdk 35
-        versionCode 4
-        versionName '0.1.3'
+        versionCode 6
+        versionName '0.2.1'
     }
+    sourceSets.main.java.srcDir('../shared/src/main/kotlin')
+    sourceSets.main.assets.srcDir(fusionAssets)
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+tasks.named("preBuild").configure { dependsOn(syncFusionAssets) }
+kotlin { jvmToolchain(17) }
+dependencies {
+    implementation 'androidx.core:core:1.10.0'
+    implementation 'androidx.core.uwb:uwb:1.0.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

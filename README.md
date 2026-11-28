@@ -8,6 +8,16 @@ UWB Staging measures distance and reports the angle axes supplied by each handse
 
 [Download the Android bench apps](https://github.com/md500pilot/lsmesh-uwb/releases/tag/v0.1.0) · [Check tested phone models](#tested-phones) · [Run the demo without phones](#try-the-3d-demo)
 
+## Run standalone 3D SAR Fusion on two phones
+
+Install [Fusion for Android](https://github.com/md500pilot/lsmesh-uwb/releases/tag/v0.2.1) on both UWB-capable phones. Use Android 14 or later.
+
+1. In Fusion on each phone, open **Peer setup → Use session codes**. Grant Nearby devices permission if prompted.
+2. Choose **Controller** on one phone and **Responder** on the other. Transfer each short-lived code to the other phone privately.
+3. Tap **Start UWB** on the responder, then the controller. Fusion starts ranging and displays the measurements in its bundled viewer. This path runs with Fusion on both phones, with no Staging app or desktop bridge.
+
+Verified with the Galaxy S22 Ultra as controller and Galaxy S26 Ultra as responder. The S22 plotted a live point using measured distance, azimuth, and elevation. The S26 displayed live distance. Angle availability depends on handset and ranging profile.
+
 ## Try the 3D demo
 
 With Node.js 20 or later, run `node demo/start.mjs` and open the printed local URL. **Position view → Live UWB · handset-relative** shows a synthetic four-phone example. Use **Orbit** and **Tilt** to view height, or select **Top-down** to see range rings. The demo requires no handsets or Internet connection. Basemap imagery is optional and uses an online map provider.

@@ -1,7 +1,9 @@
 import { angleReadout, decodeAoa, drawDirection } from "../fusion-live/aoa.mjs";
 import { drawUwbSpace } from "./uwb-space.mjs";
 
-if (location.hostname === "127.0.0.1") {
+const viewerMode = new URLSearchParams(location.search).get("viewer");
+const nativeViewer = location.hostname === "appassets.androidplatform.net" && viewerMode === "standalone";
+if (location.hostname === "127.0.0.1" || nativeViewer) {
   const section = document.getElementById("demo-ranges");
   const readings = document.getElementById("demo-range-readings");
   const source = document.getElementById("demo-range-source");
@@ -19,8 +21,8 @@ if (location.hostname === "127.0.0.1") {
   const colors = ["#56e4ec", "#f8b860", "#a9a8ff", "#a2e9a8"];
   const allNames = [...names, "Galaxy S26 Ultra"];
   const shortNames = ["S22", "Fold3", "S21", "S26"];
-  const androidViewer = new URLSearchParams(location.search).get("viewer") === "android";
-  if (androidViewer) {
+  const androidViewer = viewerMode === "android";
+  if (androidViewer || nativeViewer) {
     document.querySelector("#android-live-uwb").hidden = false;
     section.classList.add("android-proximity");
   }
@@ -55,7 +57,7 @@ if (location.hostname === "127.0.0.1") {
   });
   for (const control of [orbit, tilt]) control.addEventListener("input", renderLatest);
   new ResizeObserver(renderLatest).observe(plot);
-  if (androidViewer || location.hash === "#demo-ranges") showHandset();
+  if (androidViewer || nativeViewer || location.hash === "#demo-ranges") showHandset();
   selectForHash();
 
   function renderPlot(peers, triangle, anchor) {
@@ -70,7 +72,8 @@ if (location.hostname === "127.0.0.1") {
     orbitControls.hidden = !spatial;
     if (spatial) {
       const count = drawUwbSpace(context, width, height, peers, anchor,
-        peer => colors[allNames.indexOf(peer)] ?? "#b1c9d3", Number(orbit.value), Number(tilt.value));
+        peer => colors[nativeViewer ? peers.findIndex(row => row.peer === peer) % colors.length
+          : allNames.indexOf(peer)] ?? "#b1c9d3", Number(orbit.value), Number(tilt.value));
       plot.setAttribute("aria-label", `3D relative UWB plot in the ${anchor} antenna frame, ${count} measured points`);
       plot.dataset.measuredPoints = String(count);
       geometry.textContent = count > 0
@@ -126,7 +129,7 @@ if (location.hostname === "127.0.0.1") {
     for (const peer of peers) {
       context.beginPath();
       context.arc(x, y, limit * peer.meters / maximum, 0, Math.PI * 2);
-      const index = allNames.indexOf(peer.peer);
+      const index = nativeViewer ? peers.indexOf(peer) % colors.length : allNames.indexOf(peer.peer);
       context.setLineDash(index === 0 ? [] : [6, 4]);
       context.strokeStyle = colors[index];
       context.lineWidth = 2;
@@ -149,7 +152,7 @@ if (location.hostname === "127.0.0.1") {
     try {
       const response = await fetch("/api/demo-ranges", { cache: "no-store", signal: AbortSignal.timeout(2500) });
       const reporter = response.headers.get("X-LSMESH-Range-Origin");
-      if (allNames.includes(reporter)) origin = reporter;
+      if (allNames.includes(reporter) || nativeViewer && reporter) origin = reporter;
       if (response.status === 200) {
         peers = await response.json();
         peers = peers.map(peer => ({ ...peer, angle: decodeAoa(peer) }));
@@ -164,20 +167,20 @@ if (location.hostname === "127.0.0.1") {
     }
     const pair = mode?.startsWith("pair-");
     const s22 = pair || mode === "s22-held";
-    const anchor = origin ? shortNames[allNames.indexOf(origin)] : s22 ? "S22" : androidViewer ? "Handset" : "S26";
-    const visibleNames = origin ? allNames.filter(name => name !== origin && (names.includes(name) || peers.some(peer => peer.peer === name))) :
+    const anchor = nativeViewer ? (origin || "This phone") : origin ? shortNames[allNames.indexOf(origin)] : s22 ? "S22" : androidViewer ? "Handset" : "S26";
+    const visibleNames = nativeViewer ? peers.map(peer => peer.peer) : origin ? allNames.filter(name => name !== origin && (names.includes(name) || peers.some(peer => peer.peer === name))) :
       pair ? [names[1]] : s22 ? names.slice(1) : names;
     title.textContent = origin ? origin + " · Live UWB" : pair ? "S22–Fold3 · Live UWB" : anchor + " · Live UWB";
-    source.textContent = mode === "synthetic-replay" ? "Synthetic UWB replay · example readings" : mode === "s26-ble" ?
+    source.textContent = nativeViewer ? (peers.length ? "Live UWB · built-in phone session" : "Waiting for a fresh UWB measurement") : mode === "s26-ble" ?
       (peers.some(peer => !peer.stale) ? "Live S26 UWB ranges · Windows Bluetooth LE" : "Waiting for fresh S26 Bluetooth ranges") :
       peers.length === 0 ? "Waiting for handset readings over USB diagnostics" :
       ({rotation:"Controller rotation","pair-rotation":"S22–Fold3 controller rotation","pair-held":"Held S22–Fold3 session",
         "s22-held":"Held S22 session"}[mode]
         ?? (origin ? origin : "Held S26 session")) + " · live handset ranges over USB diagnostics";
-    readings.replaceChildren(...visibleNames.map(name => {
+    readings.replaceChildren(...visibleNames.map((name, index) => {
       const peer = peers.find(row => row.peer === name);
       const row = document.createElement("li");
-      row.style.color = colors[allNames.indexOf(name)];
+      row.style.color = colors[nativeViewer ? index % colors.length : allNames.indexOf(name)];
       if (peer) {
         const inches = Math.round(peer.meters / 0.0254);
         const detail = mode === "s26-ble"
