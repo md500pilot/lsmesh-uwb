@@ -1,0 +1,38 @@
+# Android Phone-to-Phone UWB Ranging Without Anchors
+
+**MD500 LS Mesh case study** · Live 3D Fusion, azimuth and elevation, and timekeeper failover.
+
+Range directly between Android phones using ultra-wideband. UWB Staging measures distance and reports the angle axes supplied by each handset. Fusion plots current peer positions in the reporting handset’s antenna frame. The bench examples show how phones select a replacement ranging controller from an agreed roster.
+
+## Try the 3D demo
+
+With Node.js 20 or later, run `node demo/start.mjs` and open the printed local URL. **Position view → Live UWB · handset-relative** shows a synthetic four-phone example. Use **Orbit** and **Tilt** to view height, or select **Top-down** to see range rings. The demo requires no handsets or Internet connection. Basemap imagery is optional and uses an online map provider.
+
+## Tested phones
+
+| Handset | Android and build | Observed in Fusion |
+| --- | --- | --- |
+| Galaxy S21 Ultra, SM-G998U1 | Android 15 · G998U1UESJHZB1 | Range, azimuth, elevation |
+| Galaxy S22 Ultra, SM-S908U | Android 14 · S908USQS7EXK9 | Range, azimuth, elevation. Verified desktop and split-screen Android 3D plot |
+| Galaxy Z Fold3, SM-F926U | Android 15 · F926USQSHKZH2 | Range, azimuth, elevation |
+| Galaxy S26 Ultra, SM-S948U1 | Android 17 · S948U1UEU5BZJA | Range only in the tested profiles. Also ran the separate controller takeover prototype |
+
+The table records the builds used on these particular phones. Firmware and UWB profile can affect angle availability. Build Staging and Fusion for any of the four phones. The raw-ranging prototype targets Android 17 and was bench-tested on the S26 Ultra. Firmware images are obtained separately through the device vendor.
+
+## Reproduce the phone and dashboard path
+
+1. Install JDK 17, Gradle 8.14.3, Android SDK platform 36, and Android platform-tools. In `android/`, run `gradle :app:assembleDebug :fusion-viewer:assembleDebug -PgatewayBench=true -PaoaBench=true`. Install the APKs from each module's `build/outputs/apk/debug/` on the test phones. Keep UWB Staging in the foreground.
+2. In Staging, prepare opposite ranging roles and exchange the session codes between the phones. Arm the responder first. Use fresh bench credentials. For the handset export used by Fusion, see [live Fusion setup](docs/live-fusion.md).
+3. Start the supplied loopback bridge for the reporting handset. A valid range and both angles from the same measurement produce a 3D point. Azimuth alone produces a bearing ray. Distance alone remains visible as a ring in Top-down.
+
+## Timing and transport
+
+UWB ranging and LS Mesh timekeeper election are independent components. A deployment can carry roster, session settings, and coordination messages on an IP backhaul. The election rules can also run over a UWB data transport on hardware that exposes one. Android is the tested phone platform. Routed operation, unknown-peer UWB discovery, and transport on other platforms are roadmap items.
+
+The S26 app started all three peer links after USB removal and recovered the S22 and Fold3 links in about eight seconds after a timed S21 stop. Separate host-off tests proved that local phone scripts chose either the S22 or Fold3 from the same preloaded roster when priorities changed. They used preloaded candidate data and stock responder fixtures. These tests did not verify live score exchange over UWB or dynamic membership.
+
+Human–robot proximity awareness is a research use case. The bench measured ranges and direction and exercised takeover. Safety interlocks and protective stop performance are outside the tested scope.
+
+## Questions
+
+Use the repository’s **Discussions → Q&A** for setup questions and ideas. Open an **Issue** for a reproducible bug, with phone model, Android build, ranging profile, and expected behavior. Remove device serials and session credentials from attachments.

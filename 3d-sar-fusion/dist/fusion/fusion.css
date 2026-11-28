@@ -1,0 +1,36 @@
+:root { color-scheme: dark; font: 14px system-ui, sans-serif; color: #e8f3f7; background: #10191e; }
+body { margin: 0; }
+main { padding: 14px; }
+@media (min-width: 1150px) {
+  main:has(#wifi-backhaul:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 330px);
+    column-gap: 14px;
+  }
+  main:has(#wifi-backhaul:not([hidden])) > :not(#wifi-backhaul) { grid-column: 1; }
+  #wifi-backhaul:not([hidden]) { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: 0; }
+}
+.scene { overflow: hidden; border: 1px solid #355463; border-radius: 10px; background: #121f27; }
+.scene-heading, .scene-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.scene-heading h2 { font-size: 18px; margin: 0; }
+.scene-heading p { margin: 4px 0 0; color: #b1c9d3; }
+.scene label, #scene-playback:not([hidden]) { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.scene button, .scene select { color: inherit; background: #153242; font: inherit; padding: 7px; border: 1px solid #4c7484; border-radius: 5px; max-width: 32ch; }
+.scene input { accent-color: #56e4ec; }
+#scene-view { display: block; width: 100%; height: clamp(240px, 50vh, 440px); background: radial-gradient(ellipse at center, #142e3b, #0b1820); }
+.scene-table { overflow-x: auto; }
+.scene table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.scene th, .scene td { border-top: 1px solid #294050; text-align: left; padding: 8px 12px; }
+.scene th, .frame-note { color: #b1c9d3; }
+.frame-note { font-size: 13px; line-height: 1.4; }
+.proximity { margin-top: 14px; }
+.proximity .frame-note { padding: 0 12px 8px; }
+#demo-ranges { margin: 0; }
+#demo-range-plot { display: block; width: 100%; height: clamp(280px, 52vh, 520px); background: radial-gradient(ellipse at center, #152d3b, #0b1820 74%); }
+#uwb-orbit-controls:not([hidden]) { display: flex; flex-wrap: wrap; gap: 12px; }
+#demo-range-readings { display: grid; gap: 5px; padding-right: 12px; }
+
+#android-live-uwb { color: #8fe7f0; padding: 7px; }
+@media (max-width: 720px) {
+  #demo-ranges.android-proximity #demo-range-plot { height: clamp(150px, 36vh, 290px); }
+}

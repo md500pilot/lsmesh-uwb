@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LSMESH 3D SAR Fusion</title>
+<link rel="stylesheet" href="fusion.css?v=uwb-3d">
+<link rel="stylesheet" href="../vendor/maplibre/maplibre-gl.css">
+<script type="module" src="scene.mjs?v=uwb-3d"></script>
+<script type="module" src="gateway.mjs?v=desktop-usb-three-phone"></script>
+<script type="module" src="demo-ranges.mjs?v=uwb-3d"></script>
+<script type="module" src="android-basemap.mjs?v=desktop-layers"></script>
+<script type="module" src="wifi-backhaul-status.mjs"></script>
+</head>
+<body>
+<main>
+<section id="android-basemap" class="scene" aria-labelledby="android-basemap-title" hidden>
+  <div class="scene-heading"><div><h2 id="android-basemap-title">Basemap</h2>
+    <p id="android-map-status" role="status">Loading imagery…</p></div>
+    <a id="android-live-uwb" href="#demo-ranges" hidden>Live UWB</a>
+  </div>
+  <div class="scene-controls">
+    <label>Basemap <select id="android-map-layer">
+      <option value="detail">Max Detail (Esri)</option><option value="clarity">Clarity sharpest (Esri)</option>
+      <option value="satellite">Satellite (Esri)</option><option value="hd">Aerial HD (USGS)</option>
+      <option value="labels">Aerial + labels (USGS)</option><option value="street" selected>Streets</option>
+      <option value="esri-terrain">Terrain (Esri)</option><option value="osm-terrain">Terrain (OSM)</option>
+    </select></label>
+    <label>View <select id="android-map-view"><option value="2d">2D</option><option value="3d">3D</option></select></label>
+    <label><input id="android-map-buildings" type="checkbox" checked> Buildings</label>
+    <label><input id="android-map-massgis" type="checkbox"> MA 15 cm aerial (MassGIS 2023)</label>
+    <label><input id="android-map-parcels" type="checkbox"> Parcels: MA (MassGIS)</label>
+    <button id="android-map-floor" type="button">Floor view</button>
+  </div>
+  <div id="android-map-canvas" aria-label="Streets and satellite map" style="height: min(53vh, 540px)"></div>
+  <p class="frame-note scene-controls">Map starts at a public preview area. Live position and floor data appear separately below.</p>
+</section>
+<section class="scene" aria-labelledby="scene-title">
+<div class="scene-heading">
+  <div><h2 id="scene-title">Position view</h2><p id="scene-status" role="status">Waiting for the local V2 gateway.</p></div>
+  <label>Source <select id="scene-source"><option value="live">Gateway 05 USB</option><option value="handset" hidden>Live UWB · handset-relative</option><option value="replay">Synthetic replay</option></select></label>
+</div>
+<div id="scene-gateway-content">
+<div id="gateway-usb-controls" hidden class="scene-controls">
+  <button id="gateway-usb" type="button">Connect gateway 05</button>
+  <span id="gateway-usb-status" role="status">Use the local USB connection to gateway 05.</span>
+</div>
+<canvas id="scene-view" role="img" aria-label="Projected 3D position view. Marker details follow below."></canvas>
+<div class="scene-controls">
+  <label>Rotate view <input id="scene-rotation" type="range" min="-180" max="180" value="-35"></label>
+  <label id="scene-frame-label">Coordinate frame <select id="scene-frame"><option value="">Waiting for position</option></select></label>
+  <div id="scene-playback" hidden>
+    <button id="scene-play" type="button">Play replay</button>
+    <label>Replay time <input id="scene-time" type="range" min="0" max="36" value="0" step="0.1"><output id="scene-clock">0.0 s</output></label>
+  </div>
+</div>
+<div class="scene-table"><table>
+  <thead><tr><th>Marker</th><th>Floor / height</th><th>Horizontal uncertainty</th><th>Gateway receipt</th><th>Fix age</th><th>Status</th></tr></thead>
+  <tbody id="scene-markers"></tbody>
+</table></div>
+</div>
+<section id="demo-ranges" class="proximity" hidden aria-labelledby="demo-ranges-title">
+  <div class="scene-heading">
+    <div><h2 id="demo-ranges-title">S26 proximity</h2><p id="demo-range-source">Waiting for handset readings over USB diagnostics</p></div>
+  </div>
+  <div class="scene-controls">
+    <label>Plot <select id="uwb-plot-mode"><option value="spatial">3D</option><option value="plan">Top-down</option></select></label>
+    <div id="uwb-orbit-controls">
+      <label>Orbit <input id="uwb-orbit" type="range" min="-180" max="180" value="-30"></label>
+      <label>Tilt <input id="uwb-tilt" type="range" min="5" max="85" value="28"></label>
+    </div>
+  </div>
+  <canvas id="demo-range-plot" role="img" aria-label="Two live UWB ranges centered on the S26. Peer bearings are unknown."></canvas>
+  <ul id="demo-range-readings"></ul>
+  <ul id="rotation-edge-readings" hidden></ul>
+  <p id="rotation-geometry" class="frame-note">The S26 defines local origin (0, 0). Range rings show distance from the handset.</p>
+</section>
+</section>
+<aside id="wifi-backhaul" class="scene proximity" hidden aria-labelledby="wifi-backhaul-title">
+  <div class="scene-heading"><div><h2 id="wifi-backhaul-title">Node roster</h2>
+    <p id="roster-status" role="status">Waiting for reports.</p></div>
+    <label>Roster source <select id="roster-source">
+      <option value="v2">Heltec V2</option><option value="wifi">Handset Wi-Fi</option>
+    </select></label></div>
+  <ul id="wifi-backhaul-reports"></ul>
+</aside>
+<p class="frame-note">The doorway mark is the local origin in replay. In the paired track, the phones supply all GPS fixes. The V2 boards relay positions using the mesh schedule. Live map alignment requires a measured doorway tie and an S22 GPS fix with reported uncertainty.</p>
+</main>
+</body>
+</html>

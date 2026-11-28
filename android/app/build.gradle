@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+    id 'org.jetbrains.kotlin.android' version '2.2.21'
+}
+def aoaBench = providers.gradleProperty('aoaBench').map { it.toBoolean() }.getOrElse(false)
+def gatewayBench = providers.gradleProperty('gatewayBench').map { it.toBoolean() }.getOrElse(false)
+android {
+    namespace 'com.lsmesh.uwbstaging'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.lsmesh.uwbstaging'
+        minSdk 34
+        targetSdk 35
+        versionCode gatewayBench ? 22 : (aoaBench ? 20 : 21)
+        versionName gatewayBench ? '0.1.21-gateway-bench' : (aoaBench ? '0.1.19-aoa-bench' : '0.1.20')
+        buildConfigField 'boolean', 'AOA_BENCH', aoaBench.toString()
+        buildConfigField 'boolean', 'GATEWAY_BENCH', gatewayBench.toString()
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+kotlin { jvmToolchain(17) }
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    implementation 'androidx.core.uwb:uwb:1.0.0'
+    implementation 'com.google.android.gms:play-services-base:18.11.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}

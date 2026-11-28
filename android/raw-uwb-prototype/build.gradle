@@ -1,0 +1,19 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+android {
+    namespace 'com.lsmesh.rawwub'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.lsmesh.rawwub'
+        minSdk 36
+        targetSdk 36
+        versionCode 1
+        versionName '0.0.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

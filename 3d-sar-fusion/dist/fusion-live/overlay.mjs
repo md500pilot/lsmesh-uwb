@@ -1,0 +1,16 @@
+const panel = document.createElement("details");
+panel.id = "fusion-phone-overlay";
+const title = document.createElement("summary");
+title.textContent = "Live phone overlay";
+const frame = document.createElement("iframe");
+frame.title = "Local handset range feed";
+frame.src = "/fusion-live/index.html";
+frame.loading = "lazy";
+const fusion = document.createElement("a");
+fusion.href = "/fusion/index.html";
+fusion.textContent = "Open Fusion dashboard";
+const full = document.createElement("a");
+full.href = "/fusion-live/index.html";
+full.textContent = "Open live ranges";
+panel.append(title, frame, fusion, full);
+document.body.append(panel);

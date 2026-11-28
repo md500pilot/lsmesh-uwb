@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Live phone ranges</title>
+<link rel="stylesheet" href="ranges.css">
+<script type="module" src="ranges.mjs"></script>
+</head>
+<body>
+<main>
+<h1>Live phone ranges</h1>
+<p id="origin">Galaxy S26 Ultra · local range origin</p>
+<button id="open" type="button">Connect local range file</button>
+<p id="status" role="status">Choose the range file written by the Windows bench.</p>
+<dl id="ranges"></dl>
+<canvas id="angles" width="280" height="190" hidden aria-label="S26 antenna-relative azimuth plot, antenna forward at top"></canvas>
+<p id="angle-frame" hidden>Android UWB · reporting antenna frame · forward at top. Dashed rays show azimuth with unknown elevation.</p>
+</main>
+</body>
+</html>
