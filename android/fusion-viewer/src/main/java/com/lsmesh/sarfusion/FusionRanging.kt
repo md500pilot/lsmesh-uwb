@@ -73,6 +73,8 @@ internal class FusionRanging(private val activity: Activity, private val status:
     private var link: BondedPairingLink? = null
     private var afterPermission: (() -> Unit)? = null
     @Volatile private var reading: Reading? = null
+    @Volatile var plotGeneration: Long = 0
+        private set
 
     fun active() = job?.isCompleted == false
     fun isRanging() = ranging
@@ -158,7 +160,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
         val roster = activeRoster ?: return
         if (ranging && roster.controllerQr != null) {
             AlertDialog.Builder(activity).setTitle("Roster setup · Controller")
-                .setItems(arrayOf("Use current roster", "Build roster", "Load saved roster",
+                .setItems(arrayOf("Use current roster", "Build roster", "Use previous roster", "Load saved roster",
                     "Copy or paste session codes")) { _, option ->
                     if (option == 0) showCurrentRoster(roster)
                     else AlertDialog.Builder(activity).setTitle("UWB is running")
@@ -249,11 +251,15 @@ internal class FusionRanging(private val activity: Activity, private val status:
             return
         }
         val controller = prefs.getBoolean("qr_controller", true)
-        val actions = mutableListOf(if (controller) "Build roster" else "Show responder ID QR",
-            "Copy or paste session codes")
-        if (!controller) actions.add(1, SCAN_CONTROLLER_ROSTER)
-        if (previousRoster != null) actions.addAll(listOf("View last roster", "Save roster"))
-        if (controller || savedRosters.all.isNotEmpty()) actions.add("Load saved roster")
+        val actions = if (controller) {
+            listOf("Build roster", "Use previous roster", "Load saved roster", "Copy or paste session codes")
+        } else {
+            buildList {
+                addAll(listOf("Show responder ID QR", SCAN_CONTROLLER_ROSTER, "Copy or paste session codes"))
+                if (previousRoster != null) addAll(listOf("View last roster", "Save roster"))
+                if (savedRosters.all.isNotEmpty()) add("Load saved roster")
+            }
+        }
         val dialog = AlertDialog.Builder(activity)
         if (controller) dialog.setTitle("Roster setup · Controller")
         else dialog.setCustomTitle(LinearLayout(activity).apply {
@@ -283,12 +289,41 @@ internal class FusionRanging(private val activity: Activity, private val status:
                         startWithCode(controller)
                     }
                     "Save roster" -> scope.launch { savePreviousRoster() }
+                    "Use previous roster" -> useLastControllerRoster()
                     "View last roster" -> AlertDialog.Builder(activity).setTitle("Last roster")
                         .setMessage("$previousRoster\n\nRefresh the listed phones’ radio settings by QR before starting.")
                         .setPositiveButton("Done", null).show()
                     "Load saved roster" -> loadNamedRoster()
                 }
             }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun useLastControllerRoster() {
+        if (prepared?.let { SystemClock.elapsedRealtime() < it.expiresMs } == true &&
+            activeRoster?.controllerQr != null) {
+            startPrepared()
+            return
+        }
+        val fallback = if (prefs.getBoolean("last_roster_controller", false))
+            prefs.getString("last_roster_members", null) else null
+        val members = prefs.getString("last_controller_roster_members", fallback)
+        if (members == null) {
+            AlertDialog.Builder(activity).setTitle("Use previous roster")
+                .setMessage("This phone has no previous controller roster. Build a roster first.")
+                .setPositiveButton("Done", null).show()
+            return
+        }
+        AlertDialog.Builder(activity).setTitle("Refresh UWB settings")
+            .setMessage("Your saved roster remembers who to invite. For a new QR-only session, scan fresh responder ID QRs to refresh Android’s radio addresses. Then each responder scans the same new controller roster QR. Tap Done on the controller last.")
+            .setPositiveButton("Refresh roster") { _, _ -> refreshControllerRoster(members) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun refreshControllerRoster(members: String) {
+        requirePermissions(Manifest.permission.UWB_RANGING, Manifest.permission.CAMERA) {
+            invalidateSetup()
+            startQr(controller = true, refreshReference = members)
+        }
     }
 
     private suspend fun savePreviousRoster() {
@@ -303,7 +338,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
             setSingleLine()
         }
         val dialog = AlertDialog.Builder(activity).setTitle("Save roster")
-            .setMessage("Saves phone names and roles on this device. Radio settings must be refreshed after a restart.")
+            .setMessage("Saves phone names and roles as a checklist on this device. A new QR-only session still requires fresh radio settings and a new controller roster QR.")
             .setView(nameField).setNegativeButton("Skip", null).setPositiveButton("Save", null)
             .setOnDismissListener { completed.complete(Unit) }.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -339,8 +374,11 @@ internal class FusionRanging(private val activity: Activity, private val status:
             prefs.edit().putBoolean("qr_controller", previousRosterController).apply()
             status.accept("Saved roster loaded. Refresh radio settings before starting UWB.")
             AlertDialog.Builder(activity).setTitle(name)
-                .setMessage("$previousRoster\n\nRefresh the listed phones’ radio settings by QR before starting.")
-                .setPositiveButton("Roster setup") { _, _ -> showSetupOptions() }
+                .setMessage("$previousRoster\n\nUse this list to refresh responder IDs. For a new session, each responder must scan the same new controller roster QR.")
+                .setPositiveButton("Roster setup") { _, _ ->
+                    if (record.getBoolean("controller")) refreshControllerRoster(record.getString("members"))
+                    else showSetupOptions()
+                }
                 .setNegativeButton("Done", null).show()
         }.setNegativeButton("Cancel", null).show()
     }
@@ -367,7 +405,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = current >= 0
     }
 
-    private fun startQr(controller: Boolean, scanFirst: Boolean = false) {
+    private fun startQr(controller: Boolean, scanFirst: Boolean = false, refreshReference: String? = null) {
         if (active()) return
         job = scope.launch {
             try {
@@ -380,7 +418,8 @@ internal class FusionRanging(private val activity: Activity, private val status:
                 }
                 val (session, local, expiresMs) = setup
                 val roster = withTimeout(expiresMs - SystemClock.elapsedRealtime()) {
-                    if (controller) createGroup(local, MULTICAST in session.rangingCapabilities.supportedConfigIds)
+                    if (controller) createGroup(local, MULTICAST in session.rangingCapabilities.supportedConfigIds,
+                        refreshReference)
                     else joinGroup(local, scanFirst && cached != null)
                 }
                 if (roster == null) {
@@ -396,7 +435,9 @@ internal class FusionRanging(private val activity: Activity, private val status:
                 previousRoster = rosterList(roster)
                 previousRosterController = local.controller
                 prefs.edit().putString("last_roster_members", previousRoster)
-                    .putBoolean("last_roster_controller", previousRosterController).apply()
+                    .putBoolean("last_roster_controller", previousRosterController)
+                    .apply { if (local.controller) putString("last_controller_roster_members", previousRoster) }
+                    .apply()
                 check(SystemClock.elapsedRealtime() < expiresMs) { "QR setup expired. Refresh the roster." }
                 responderSetup = null
                 rangePrepared(Prepared(session,
@@ -419,7 +460,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
         }
     }
 
-    private suspend fun createGroup(local: QrPeer, multicastSupported: Boolean): List<QrPeer>? {
+    private suspend fun createGroup(local: QrPeer, multicastSupported: Boolean, refreshReference: String?): List<QrPeer>? {
         val id = "$coordinatorGroup:${UUID.randomUUID()}"
         val roster = mutableListOf(local)
         var enrollmentNote = ""
@@ -428,7 +469,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
             val next = if (responders == 0) "Enroll at least one responder." else "Tap Done when everyone is enrolled."
             val capacity = if (!multicastSupported) "\nThis controller supports one responder with the available UWB profile."
                 else if (responders > 3) "\nRanging with more than three responders is unverified on these phones." else ""
-            val reference = previousRoster?.let { "\n\nPrevious roster (refresh its radio settings):\n$it" }.orEmpty()
+            val reference = refreshReference?.let { "\n\nPrevious members\n$it\nScan fresh responder IDs to refresh their UWB settings." }.orEmpty()
             when (qr.show("Build roster", null,
                 "${rosterList(roster)}$enrollmentNote$capacity$reference\n\nOn each responder, tap Show responder ID QR. $next",
                 if (responders > 0) "Done" else null,
@@ -731,6 +772,7 @@ internal class FusionRanging(private val activity: Activity, private val status:
                         stamp > 0 && age in 0..FRESH_NS) {
                         val address = result.device.address.toString().uppercase()
                         val peerName = names[address] ?: names[""] ?: return@firstOrNull false
+                        if (counts.isEmpty()) plotGeneration++
                         val count = (counts[address] ?: 0) + 1
                         counts[address] = count
                         val row = JSONObject().put("peer", peerName).put("meters", meters)

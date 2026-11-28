@@ -99,7 +99,7 @@ public final class FusionActivity extends Activity {
                 ranging.startPrepared();
             }
         });
-        controls.addView(startUwb);
+        addCompactControl(controls, startUwb);
         Button setup = new Button(this);
         setup.setText("Roster setup");
         setup.setOnClickListener(view -> {
@@ -108,11 +108,11 @@ public final class FusionActivity extends Activity {
             }
             ranging.showSetup();
         });
-        controls.addView(setup);
+        addCompactControl(controls, setup);
         Button rangeGraph = new Button(this);
         rangeGraph.setText("Range graph");
         rangeGraph.setOnClickListener(view -> openLocalRanges());
-        controls.addView(rangeGraph);
+        addCompactControl(controls, rangeGraph);
         root.addView(controls);
         scanRoster = new Button(this);
         scanRoster.setText("Scan controller’s roster QR");
@@ -203,6 +203,7 @@ public final class FusionActivity extends Activity {
 
     private void openLocalRanges() {
         handsetView = false;
+        scanRoster.setVisibility(View.GONE);
         closePeerPosition();
         failed = true;
         dashboard.stopLoading();
@@ -217,6 +218,14 @@ public final class FusionActivity extends Activity {
         status.setOnClickListener(view -> localRanges.chooseIndoorReference());
         refresh.removeCallbacks(pollRanges);
         refresh.post(pollRanges);
+    }
+
+    private void addCompactControl(LinearLayout row, Button button) {
+        int horizontalPadding = Math.round(4 * getResources().getDisplayMetrics().density);
+        button.setPaddingRelative(horizontalPadding, button.getPaddingTop(),
+            horizontalPadding, button.getPaddingBottom());
+        button.setMaxLines(2);
+        row.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
     private void pressureStatus(String message) {
@@ -321,7 +330,8 @@ public final class FusionActivity extends Activity {
                 json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             String model = android.os.Build.MODEL.replaceAll("[^a-zA-Z0-9 ._-]", "");
             response.setResponseHeaders(java.util.Map.of("Cache-Control", "no-store",
-                "X-LSMESH-Range-Origin", model, "X-LSMESH-Range-Mode", "native-handset"));
+                "X-LSMESH-Range-Origin", model, "X-LSMESH-Range-Mode", "native-handset",
+                "X-LSMESH-Plot-Generation", Long.toString(ranging.getPlotGeneration())));
             return response;
         }
         if ("GET".equals(request.getMethod()) && path != null && !path.contains("..")

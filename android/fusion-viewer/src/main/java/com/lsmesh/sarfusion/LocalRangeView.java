@@ -247,8 +247,21 @@ final class LocalRangeView extends View {
 
     private boolean wideScene() { return getWidth() > getHeight() * 1.6f; }
     private float sceneWidth() { return getWidth() * (wideScene() ? .53f : 1f); }
+    private boolean compactScene(float dp) { return !wideScene() && getHeight() < 390 * dp; }
+    private int visibleEdgeRows(float dp) {
+        return Math.min(edges.size(), Math.max(1, (int) (getHeight() / dp / 90)));
+    }
+    private RectF sceneBounds(float dp) {
+        if (wideScene()) return new RectF(getWidth() - sceneWidth(), 0, getWidth(), getHeight());
+        float top = (compactScene(dp) ? 80 : 158) * dp;
+        int rows = Math.max(1, visibleEdgeRows(dp)) + (edges.size() > visibleEdgeRows(dp) ? 1 : 0);
+        float bottom = getHeight() - (rows * 19 + 16) * dp;
+        return new RectF(0, Math.min(top, Math.max(0, bottom - 1)), getWidth(), Math.max(1, bottom));
+    }
     private float sceneRadius() {
-        return Math.min(sceneWidth() * .44f, getHeight() * (wideScene() ? .43f : .28f));
+        RectF bounds = sceneBounds(getResources().getDisplayMetrics().density);
+        return Math.min(bounds.width() * .44f,
+            bounds.height() * .45f / Math.max(.5f, (float) Math.sin(elevation)));
     }
 
     private Point project(Point point, double tilt, double cosine, double sine) {
@@ -453,7 +466,8 @@ final class LocalRangeView extends View {
         super.onDraw(canvas);
         float dp = getResources().getDisplayMetrics().density;
         float w = getWidth(), h = getHeight();
-        float x = w - sceneWidth() * .5f, y = h * .48f;
+        RectF scene = sceneBounds(dp);
+        float x = scene.centerX(), y = scene.centerY();
         float radius = sceneRadius();
         double range = visibleMeters();
         float scale = radius / (float) range;
@@ -469,15 +483,18 @@ final class LocalRangeView extends View {
         paint.setTextSize(12 * dp);
         paint.setColor(0xffa8c0cc);
         canvas.drawText(mode(), 14 * dp, 47 * dp, paint);
-        canvas.drawText(fitStatus, 14 * dp, 64 * dp, paint);
-        canvas.drawText(String.format(Locale.US, "Outer ring %.2f m  ·  %.3f m per ring", range, range / RING_COUNT), 14 * dp, 81 * dp, paint);
-
-        canvas.drawText(headingLabel(heading), 14 * dp, 98 * dp, paint);
-        if (headingLocked && !Double.isFinite(heading)) {
-            canvas.drawText("Heading lock paused", 14 * dp, 115 * dp, paint);
+        if (compactScene(dp)) {
+            canvas.drawText(String.format(Locale.US, "Outer ring %.2f m", range), 14 * dp, 65 * dp, paint);
+        } else {
+            canvas.drawText(fitStatus, 14 * dp, 64 * dp, paint);
+            canvas.drawText(String.format(Locale.US, "Outer ring %.2f m  ·  %.3f m per ring", range, range / RING_COUNT), 14 * dp, 81 * dp, paint);
+            canvas.drawText(headingLabel(heading), 14 * dp, 98 * dp, paint);
+            if (headingLocked && !Double.isFinite(heading)) {
+                canvas.drawText("Heading lock paused", 14 * dp, 115 * dp, paint);
+            }
+            canvas.drawText(indoorStatus(), 14 * dp, 132 * dp, paint);
+            canvas.drawText(indoor.motionStatus(), 14 * dp, 149 * dp, paint);
         }
-        canvas.drawText(indoorStatus(), 14 * dp, 132 * dp, paint);
-        canvas.drawText(indoor.motionStatus(), 14 * dp, 149 * dp, paint);
         if (Double.isFinite(heading)) {
             float cx = w - 28 * dp, cy = 47 * dp;
             canvas.save();
@@ -494,8 +511,7 @@ final class LocalRangeView extends View {
         }
 
         canvas.save();
-        canvas.clipRect(w - sceneWidth(), wideScene() ? 0 : 154 * dp, w,
-            wideScene() ? h : h - (Math.max(1, edges.size()) * 19 + 20) * dp);
+        canvas.clipRect(scene);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp);
@@ -554,12 +570,15 @@ final class LocalRangeView extends View {
         canvas.restore();
         paint.setTextAlign(Paint.Align.LEFT);
         float step = 19 * dp;
-        float labelY = h - (Math.max(1, edges.size()) * step + 13 * dp);
+        int shown = visibleEdgeRows(dp);
+        int hidden = edges.size() - shown;
+        float labelY = h - ((Math.max(1, shown) + (hidden > 0 ? 1 : 0)) * step + 9 * dp);
         if (edges.isEmpty()) {
             paint.setColor(0xffa8c0cc);
             canvas.drawText("Waiting for actual UWB ranges", 14 * dp, labelY, paint);
         }
-        for (Edge edge : edges) {
+        for (Edge edge : edges.stream().sorted(java.util.Comparator.comparing(
+                e -> e.first != self && e.second != self)).limit(shown).toList()) {
             paint.setColor(age(edge) > FRESH_MS ? STALE : FRESH);
             canvas.drawText(label(edge), 14 * dp, labelY, paint);
             paint.setStrokeWidth(dp);
@@ -567,6 +586,10 @@ final class LocalRangeView extends View {
                 14 * dp + (wideScene() ? w - sceneWidth() - 28 * dp : w - 28 * dp)
                     * (float) Math.min(1, edge.meters / range), labelY + 4 * dp, paint);
             labelY += step;
+        }
+        if (hidden > 0) {
+            paint.setColor(0xffa8c0cc);
+            canvas.drawText("+" + hidden + " more links in graph", 14 * dp, labelY, paint);
         }
     }
 }

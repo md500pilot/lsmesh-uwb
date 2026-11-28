@@ -28,6 +28,7 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
   }
   let origin = null;
   let manualPlotMode = false;
+  let plotGeneration = null;
   let latest = { peers: [], triangle: {}, anchor: "Handset" };
   if (androidViewer) title.textContent = "Handset proximity";
   positionSource.querySelector('option[value="handset"]').hidden = false;
@@ -157,6 +158,13 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
         peers = await response.json();
         peers = peers.map(peer => ({ ...peer, angle: decodeAoa(peer) }));
         mode = response.headers.get("X-LSMESH-Range-Mode");
+        if (nativeViewer) {
+          const generation = response.headers.get("X-LSMESH-Plot-Generation");
+          if (generation !== null && generation !== plotGeneration) {
+            if (generation !== "0") plotMode.value = "spatial";
+            plotGeneration = generation;
+          }
+        }
         if (mode === "rotation") {
           const edges = await fetch("/api/rotation-triangle", { cache: "no-store", signal: AbortSignal.timeout(2500) });
           if (edges.status === 200) triangle = await edges.json();
@@ -173,7 +181,7 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
     title.textContent = origin ? origin + " · Live UWB" : pair ? "S22–Fold3 · Live UWB" : anchor + " · Live UWB";
     source.textContent = nativeViewer ? (peers.length ? "Live UWB · built-in phone session" : "Waiting for a fresh UWB measurement") : mode === "s26-ble" ?
       (peers.some(peer => !peer.stale) ? "Live S26 UWB ranges · Windows Bluetooth LE" : "Waiting for fresh S26 Bluetooth ranges") :
-      mode === "fusion-usb-proof" ? "Phone UWB checkpoints over USB diagnostics · sampled, see age below" :
+      mode === "fusion-usb-proof" ? "Controller UWB ranges over USB diagnostics · sampled · position unavailable" :
       peers.length === 0 ? "Waiting for handset readings over USB diagnostics" :
       ({rotation:"Controller rotation","pair-rotation":"S22–Fold3 controller rotation","pair-held":"Held S22–Fold3 session",
         "s22-held":"Held S22 session"}[mode]
@@ -201,7 +209,7 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
       return row;
     }));
     latest = { peers: peers.filter(peer => !peer.stale), triangle, anchor };
-    if (!manualPlotMode && latest.peers.length) {
+    if (!nativeViewer && !manualPlotMode && latest.peers.length) {
       plotMode.value = latest.peers.some(peer => peer.angle?.azimuthDeg != null) ? "spatial" : "plan";
     }
     renderLatest();
