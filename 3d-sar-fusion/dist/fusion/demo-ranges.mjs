@@ -173,6 +173,7 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
     title.textContent = origin ? origin + " · Live UWB" : pair ? "S22–Fold3 · Live UWB" : anchor + " · Live UWB";
     source.textContent = nativeViewer ? (peers.length ? "Live UWB · built-in phone session" : "Waiting for a fresh UWB measurement") : mode === "s26-ble" ?
       (peers.some(peer => !peer.stale) ? "Live S26 UWB ranges · Windows Bluetooth LE" : "Waiting for fresh S26 Bluetooth ranges") :
+      mode === "fusion-usb-proof" ? "Phone UWB checkpoints over USB diagnostics · sampled, see age below" :
       peers.length === 0 ? "Waiting for handset readings over USB diagnostics" :
       ({rotation:"Controller rotation","pair-rotation":"S22–Fold3 controller rotation","pair-held":"Held S22–Fold3 session",
         "s22-held":"Held S22 session"}[mode]
@@ -183,7 +184,7 @@ if (location.hostname === "127.0.0.1" || nativeViewer) {
       row.style.color = colors[nativeViewer ? index % colors.length : allNames.indexOf(name)];
       if (peer) {
         const inches = Math.round(peer.meters / 0.0254);
-        const detail = mode === "s26-ble"
+        const detail = mode === "s26-ble" || mode === "fusion-usb-proof"
           ? `${peer.stale ? "Stale · " : ""}${(peer.ageMs / 1000).toFixed(1)} s since receipt`
           : `${peer.samples} samples`;
         row.textContent = `${name} · ${peer.meters.toFixed(2)} m · ${Math.floor(inches / 12)} ft ${inches % 12} in · ${detail}`;

@@ -36,7 +36,9 @@ public final class FusionActivity extends Activity {
     private PressureMotionCapture pressureMotion;
     private FusionRanging ranging;
     private Button startUwb;
+    private Button scanRoster;
     private boolean handsetView;
+    private String lastUwbStatus = "Open Roster setup to prepare UWB.";
     private static final int PRESSURE_PERMISSIONS = 72;
     private final android.os.Handler refresh = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable pollRanges = new Runnable() {
@@ -75,7 +77,7 @@ public final class FusionActivity extends Activity {
         header.addView(reconnect);
         Button local = new Button(this);
         local.setText("Local");
-        local.setOnClickListener(view -> openLocalRanges());
+        local.setOnClickListener(view -> openHandsetView());
         header.addView(local);
         if (android.os.Build.MODEL.equals("SM-F926U")) {
             Button direct = new Button(this);
@@ -89,25 +91,37 @@ public final class FusionActivity extends Activity {
         startUwb = new Button(this);
         startUwb.setText("Start UWB");
         startUwb.setOnClickListener(view -> {
-            if (ranging.active()) {
+            if (ranging.isRanging()) {
                 ranging.stop();
-                directStatus("UWB stopped");
+                directStatus("UWB stopped. Refresh radio settings in Roster setup before restarting.");
             } else {
-                openHandsetView();
-                ranging.withStartPermission(false);
+                if (!handsetView) openHandsetView();
+                ranging.startPrepared();
             }
         });
         controls.addView(startUwb);
         Button setup = new Button(this);
-        setup.setText("Peer setup");
+        setup.setText("Roster setup");
         setup.setOnClickListener(view -> {
-            if (!ranging.active()) {
+            if (!handsetView) {
                 openHandsetView();
-                ranging.withStartPermission(true);
             }
+            ranging.showSetup();
         });
         controls.addView(setup);
+        Button rangeGraph = new Button(this);
+        rangeGraph.setText("Range graph");
+        rangeGraph.setOnClickListener(view -> openLocalRanges());
+        controls.addView(rangeGraph);
         root.addView(controls);
+        scanRoster = new Button(this);
+        scanRoster.setText("Scan controller’s roster QR");
+        scanRoster.setVisibility(View.GONE);
+        scanRoster.setOnClickListener(view -> {
+            if (!handsetView) openHandsetView();
+            ranging.scanControllerRoster();
+        });
+        root.addView(scanRoster);
         ranging = new FusionRanging(this, this::directStatus);
 
         status = new TextView(this);
@@ -281,15 +295,17 @@ public final class FusionActivity extends Activity {
         handsetView = true;
         failed = false;
         dashboard.setVisibility(View.VISIBLE);
-        directStatus("Set up a paired phone or tap Start UWB");
+        directStatus(lastUwbStatus);
         dashboard.loadUrl("https://" + ASSET_HOST + "/fusion/index.html?viewer=standalone#demo-ranges");
     }
 
     private void directStatus(String message) {
+        lastUwbStatus = message;
         if (handsetView) status.setText(message);
-        boolean pending = message.startsWith("Connecting") || message.startsWith("Waiting for")
-            || message.startsWith("UWB prepared") || message.startsWith("Live UWB");
+        boolean pending = ranging != null && ranging.isRanging();
         startUwb.setText(pending ? "Stop UWB" : "Start UWB");
+        scanRoster.setVisibility(handsetView && ranging != null && ranging.isResponder() && !pending
+            ? View.VISIBLE : View.GONE);
     }
 
     private static boolean nativeAsset(Uri url) {
@@ -481,7 +497,7 @@ public final class FusionActivity extends Activity {
 
     @Override protected void onStop() {
         ranging.stop();
-        if (handsetView) directStatus("UWB paused · tap Start UWB to reconnect");
+        if (handsetView) directStatus("UWB paused. Refresh radio settings in Roster setup before restarting.");
         stopPressureBluetooth();
         localRanges.stopCompass();
         if (peerPosition != null) {
